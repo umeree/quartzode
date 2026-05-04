@@ -24,6 +24,7 @@ export default function CTASection() {
   const isInView = useInView(ref, { once: true, margin: "-100px" });
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -36,9 +37,41 @@ export default function CTASection() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 1500));
-    setLoading(false);
-    setSubmitted(true);
+    setError(null);
+
+    const accessKey = process.env.NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY;
+    if (!accessKey || accessKey === "your-web3forms-access-key-here") {
+      setError("Web3Forms access key is missing. Please add it to your .env.local file.");
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const response = await fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          ...form,
+          access_key: accessKey,
+          subject: `New Project Inquiry from ${form.name}`,
+          from_name: form.name,
+        }),
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        setSubmitted(true);
+      } else {
+        setError(result.message || "Failed to submit form. Please try again.");
+      }
+    } catch (err) {
+      setError("An network error occurred. Please check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -254,6 +287,15 @@ export default function CTASection() {
                     style={{ fontFamily: "Outfit, sans-serif" }}
                   />
                 </div>
+
+                {error && (
+                  <div 
+                    className="text-red-400 text-sm text-center bg-red-400/10 border border-red-400/20 rounded-lg p-3"
+                    style={{ fontFamily: "Outfit, sans-serif" }}
+                  >
+                    {error}
+                  </div>
+                )}
 
                 <button
                   type="submit"
